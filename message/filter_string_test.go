@@ -10,6 +10,7 @@ func TestFilterString(t *testing.T) {
 	substrings := func(substring Substring) Filter {
 		return FilterSubstrings{type_: "cn", substrings: []Substring{substring}}
 	}
+	attribute, rule := AttributeDescription("cn"), MatchingRuleId("2.5.13.2")
 	for _, test := range []struct {
 		label  string
 		filter Filter
@@ -23,6 +24,13 @@ func TestFilterString(t *testing.T) {
 		{"substring initial", substrings(SubstringInitial("a")), "(cn=a*)"},
 		{"substring any", substrings(SubstringAny("a")), "(cn=*a*)"},
 		{"substring final", substrings(SubstringFinal("a")), "(cn=*a)"},
+		{"extensible attribute", FilterExtensibleMatch{type_: &attribute, matchValue: "a"}, "(cn:=a)"},
+		{"extensible rule", FilterExtensibleMatch{matchingRule: &rule, matchValue: "a"}, "(:2.5.13.2:=a)"},
+		{
+			"extensible all fields",
+			FilterExtensibleMatch{type_: &attribute, dnAttributes: true, matchingRule: &rule, matchValue: "a"},
+			"(cn:dn:2.5.13.2:=a)",
+		},
 		{"and", FilterAnd{FilterPresent("cn"), FilterEqualityMatch(ava)}, "(&(cn=*)(cn=a))"},
 		{"or", FilterOr{FilterPresent("cn"), FilterEqualityMatch(ava)}, "(|(cn=*)(cn=a))"},
 		{"not", FilterNot{FilterPresent("cn")}, "(!(cn=*))"},

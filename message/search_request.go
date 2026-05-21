@@ -239,6 +239,19 @@ func writeFilterString(sb *strings.Builder, packet Filter) {
 		sb.WriteString(string(f.AttributeDesc()))
 		sb.WriteString("~=")
 		sb.WriteString(string(f.AssertionValue()))
+	case FilterExtensibleMatch:
+		if f.type_ != nil {
+			sb.WriteString(string(*f.type_))
+		}
+		if f.dnAttributes {
+			sb.WriteString(":dn")
+		}
+		if f.matchingRule != nil {
+			sb.WriteByte(':')
+			sb.WriteString(string(*f.matchingRule))
+		}
+		sb.WriteString(":=")
+		sb.WriteString(string(f.matchValue))
 	}
 
 	sb.WriteByte(')')
