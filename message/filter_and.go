@@ -16,12 +16,12 @@ func (filterAnd FilterAnd) size() (size int) {
 	return
 }
 
-func (filterAnd *FilterAnd) readComponents(bytes *Bytes) (err error) {
+func (filterAnd *FilterAnd) readComponents(bytes *Bytes, depth int) (err error) {
 	count := 0
 	for bytes.HasMoreData() {
 		count++
 		var filter Filter
-		filter, err = readFilter(bytes)
+		filter, err = readFilter(bytes, depth+1)
 		if err != nil {
 			err = LdapError{fmt.Sprintf("readComponents (filter %d):\n%s", count, err.Error())}
 			return
@@ -44,8 +44,10 @@ func (filterAnd FilterAnd) write(bytes *Bytes) (size int) {
 	return
 }
 
-func readFilterAnd(bytes *Bytes) (filterand FilterAnd, err error) {
-	err = bytes.ReadSubBytes(classContextSpecific, TagFilterAnd, filterand.readComponents)
+func readFilterAnd(bytes *Bytes, depth int) (filterand FilterAnd, err error) {
+	err = bytes.ReadSubBytes(classContextSpecific, TagFilterAnd, func(bytes *Bytes) error {
+		return filterand.readComponents(bytes, depth)
+	})
 	if err != nil {
 		err = LdapError{fmt.Sprintf("readFilterAnd:\n%s", err.Error())}
 		return

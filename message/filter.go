@@ -2,6 +2,12 @@ package message
 
 import "fmt"
 
+// maxFilterDepth bounds how deeply and, or and not filters may nest. The
+// decoder recurses once per level, so without a bound a small message can
+// exhaust the stack, and the error text it builds on the way out grows with
+// the square of the depth.
+const maxFilterDepth = 100
+
 //
 //        Filter ::= CHOICE {
 //             and             [0] SET SIZE (1..MAX) OF filter Filter,
@@ -25,7 +31,11 @@ import "fmt"
 //             extensibleMatch [9] MatchingRuleAssertion,
 //             ...  }
 
-func readFilter(bytes *Bytes) (filter Filter, err error) {
+func readFilter(bytes *Bytes, depth int) (filter Filter, err error) {
+	if depth > maxFilterDepth {
+		err = LdapError{fmt.Sprintf("readFilter: filter nested deeper than %d levels", maxFilterDepth)}
+		return
+	}
 	var tagAndLength TagAndLength
 	tagAndLength, err = bytes.PreviewTagAndLength()
 	if err != nil {
@@ -39,11 +49,11 @@ func readFilter(bytes *Bytes) (filter Filter, err error) {
 	}
 	switch tagAndLength.Tag {
 	case TagFilterAnd:
-		filter, err = readFilterAnd(bytes)
+		filter, err = readFilterAnd(bytes, depth)
 	case TagFilterOr:
-		filter, err = readFilterOr(bytes)
+		filter, err = readFilterOr(bytes, depth)
 	case TagFilterNot:
-		filter, err = readFilterNot(bytes)
+		filter, err = readFilterNot(bytes, depth)
 	case TagFilterEqualityMatch:
 		filter, err = readFilterEqualityMatch(bytes)
 	case TagFilterSubstrings:

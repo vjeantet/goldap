@@ -3,20 +3,22 @@ package message
 import "fmt"
 
 //             or              [1] SET SIZE (1..MAX) OF filter Filter,
-func readFilterOr(bytes *Bytes) (filteror FilterOr, err error) {
-	err = bytes.ReadSubBytes(classContextSpecific, TagFilterOr, filteror.readComponents)
+func readFilterOr(bytes *Bytes, depth int) (filteror FilterOr, err error) {
+	err = bytes.ReadSubBytes(classContextSpecific, TagFilterOr, func(bytes *Bytes) error {
+		return filteror.readComponents(bytes, depth)
+	})
 	if err != nil {
 		err = LdapError{fmt.Sprintf("readFilterOr:\n%s", err.Error())}
 		return
 	}
 	return
 }
-func (filteror *FilterOr) readComponents(bytes *Bytes) (err error) {
+func (filteror *FilterOr) readComponents(bytes *Bytes, depth int) (err error) {
 	count := 0
 	for bytes.HasMoreData() {
 		count++
 		var filter Filter
-		filter, err = readFilter(bytes)
+		filter, err = readFilter(bytes, depth+1)
 		if err != nil {
 			err = LdapError{fmt.Sprintf("readComponents (filter %d): %s", count, err.Error())}
 			return

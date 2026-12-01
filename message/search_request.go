@@ -62,7 +62,7 @@ func (searchrequest *SearchRequest) readComponents(bytes *Bytes) (err error) {
 		err = LdapError{fmt.Sprintf("readComponents:\n%s", err.Error())}
 		return
 	}
-	searchrequest.filter, err = readFilter(bytes)
+	searchrequest.filter, err = readFilter(bytes, 1)
 	if err != nil {
 		err = LdapError{fmt.Sprintf("readComponents:\n%s", err.Error())}
 		return
