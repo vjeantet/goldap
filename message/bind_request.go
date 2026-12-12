@@ -15,12 +15,20 @@ func (request *BindRequest) Authentication() AuthenticationChoice {
 	return request.authentication
 }
 
+// AuthenticationSimple returns the password of a simple bind. The client
+// chooses the kind of bind, so check AuthenticationChoice first: for any
+// other bind the result is empty.
 func (request *BindRequest) AuthenticationSimple() OCTETSTRING {
-	return request.Authentication().(OCTETSTRING)
+	simple, _ := request.Authentication().(OCTETSTRING)
+	return simple
 }
 
+// AuthenticationSasl returns the credentials of a SASL bind. The client
+// chooses the kind of bind, so check AuthenticationChoice first: for any
+// other bind the result is empty.
 func (request *BindRequest) AuthenticationSasl() SaslCredentials {
-	return request.Authentication().(SaslCredentials)
+	sasl, _ := request.Authentication().(SaslCredentials)
+	return sasl
 }
 
 func (request *BindRequest) AuthenticationChoice() string {
