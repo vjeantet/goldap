@@ -3,6 +3,7 @@ package message
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 //
@@ -171,76 +172,74 @@ func (s *SearchRequest) decompileFilter(packet Filter) (ret string, err error) {
 		}
 	}()
 
-	ret = "("
-	err = nil
-	childStr := ""
+	var sb strings.Builder
+	writeFilterString(&sb, packet)
+	return sb.String(), nil
+}
+
+// writeFilterString appends the string form of a filter to sb. The whole
+// filter goes to one builder: concatenating the strings of the children
+// copies the result once per child, which is quadratic in their number.
+func writeFilterString(sb *strings.Builder, packet Filter) {
+	sb.WriteByte('(')
 
 	switch f := packet.(type) {
 	case FilterAnd:
-		ret += "&"
+		sb.WriteByte('&')
 		for _, child := range f {
-			childStr, err = s.decompileFilter(child)
-			if err != nil {
-				return
-			}
-			ret += childStr
+			writeFilterString(sb, child)
 		}
 	case FilterOr:
-		ret += "|"
+		sb.WriteByte('|')
 		for _, child := range f {
-			childStr, err = s.decompileFilter(child)
-			if err != nil {
-				return
-			}
-			ret += childStr
+			writeFilterString(sb, child)
 		}
 	case FilterNot:
-		ret += "!"
-		childStr, err = s.decompileFilter(f.Filter)
-		if err != nil {
-			return
-		}
-		ret += childStr
+		sb.WriteByte('!')
+		writeFilterString(sb, f.Filter)
 
 	case FilterSubstrings:
-		ret += string(f.Type_())
-		ret += "="
+		sb.WriteString(string(f.Type_()))
+		sb.WriteByte('=')
 		for _, fs := range f.Substrings() {
 			switch fsv := fs.(type) {
 			case SubstringInitial:
-				ret += string(fsv) + "*"
+				sb.WriteString(string(fsv))
+				sb.WriteByte('*')
 			case SubstringAny:
-				ret += "*" + string(fsv) + "*"
+				sb.WriteByte('*')
+				sb.WriteString(string(fsv))
+				sb.WriteByte('*')
 			case SubstringFinal:
-				ret += "*" + string(fsv)
+				sb.WriteByte('*')
+				sb.WriteString(string(fsv))
 			}
 		}
 	case FilterEqualityMatch:
-		ret += string(f.AttributeDesc())
-		ret += "="
-		ret += string(f.AssertionValue())
+		sb.WriteString(string(f.AttributeDesc()))
+		sb.WriteByte('=')
+		sb.WriteString(string(f.AssertionValue()))
 	case FilterGreaterOrEqual:
-		ret += string(f.AttributeDesc())
-		ret += ">="
-		ret += string(f.AssertionValue())
+		sb.WriteString(string(f.AttributeDesc()))
+		sb.WriteString(">=")
+		sb.WriteString(string(f.AssertionValue()))
 	case FilterLessOrEqual:
-		ret += string(f.AttributeDesc())
-		ret += "<="
-		ret += string(f.AssertionValue())
+		sb.WriteString(string(f.AttributeDesc()))
+		sb.WriteString("<=")
+		sb.WriteString(string(f.AssertionValue()))
 	case FilterPresent:
 		// if 0 == len(packet.Children) {
 		// 	ret += ber.DecodeString(packet.Data.Bytes())
 		// } else {
 		// 	ret += ber.DecodeString(packet.Children[0].Data.Bytes())
 		// }
-		ret += string(f)
-		ret += "=*"
+		sb.WriteString(string(f))
+		sb.WriteString("=*")
 	case FilterApproxMatch:
-		ret += string(f.AttributeDesc())
-		ret += "~="
-		ret += string(f.AssertionValue())
+		sb.WriteString(string(f.AttributeDesc()))
+		sb.WriteString("~=")
+		sb.WriteString(string(f.AssertionValue()))
 	}
 
-	ret += ")"
-	return
+	sb.WriteByte(')')
 }
