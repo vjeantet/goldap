@@ -223,14 +223,35 @@ func parseInt64(bytes []byte) (ret int64, err error) {
 	return
 }
 
-func sizeInt64(i int64) (size int) {
-	for ; i != 0 || size == 0; i >>= 8 {
-		size++
+// int64Bytes returns the minimal big-endian two's complement representation of i,
+// as required for DER encoded INTEGER values (X.690 8.3).
+func int64Bytes(i int64) []byte {
+	var buf [8]byte
+	u := uint64(i)
+	for pos := 7; pos >= 0; pos-- {
+		buf[pos] = byte(u)
+		u >>= 8
 	}
-	return
+
+	// Strip superfluous leading bytes, but keep the sign in the first byte
+	start := 0
+	for start < 7 && ((buf[start] == 0x00 && buf[start+1]&0x80 == 0) || (buf[start] == 0xff && buf[start+1]&0x80 != 0)) {
+		start++
+	}
+	return buf[start:]
+}
+
+func sizeInt64(i int64) (size int) {
+	return len(int64Bytes(i))
 }
 
 func writeInt64(bytes *Bytes, i int64) (size int) {
+	return bytes.writeBytes(int64Bytes(i))
+}
+
+// writeUint64 writes the minimal big-endian unsigned representation of i
+// (e.g. used for the length octets of a tag/length pair, which must not be sign padded).
+func writeUint64(bytes *Bytes, i uint64) (size int) {
 	for ; i != 0 || size == 0; i >>= 8 { // Write at least one byte even if the value is 0
 		bytes.writeBytes([]byte{byte(i)})
 		size++
@@ -713,7 +734,7 @@ func writeTagAndLength(bytes *Bytes, t TagAndLength) (size int) {
 		panic("Can't have a negative length")
 
 	} else if t.Length >= 128 {
-		lengthBytes := writeInt64(bytes, int64(t.Length))
+		lengthBytes := writeUint64(bytes, uint64(t.Length))
 		bytes.writeBytes([]byte{byte(0x80 | byte(lengthBytes))})
 		size += lengthBytes + 1
 
