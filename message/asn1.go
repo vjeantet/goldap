@@ -223,17 +223,20 @@ func parseInt64(bytes []byte) (ret int64, err error) {
 	return
 }
 
+// sizeInt64 returns the length of the shortest two's complement form of i. The
+// top bit of the first byte is the sign, so 128 takes two bytes: 00 80.
 func sizeInt64(i int64) (size int) {
-	for ; i != 0 || size == 0; i >>= 8 {
+	for size = 1; i > 127 || i < -128; i >>= 8 {
 		size++
 	}
 	return
 }
 
 func writeInt64(bytes *Bytes, i int64) (size int) {
-	for ; i != 0 || size == 0; i >>= 8 { // Write at least one byte even if the value is 0
+	size = sizeInt64(i)
+	for n := 0; n < size; n++ { // From the last byte: bytes is filled backwards
 		bytes.writeBytes([]byte{byte(i)})
-		size++
+		i >>= 8
 	}
 	return
 }
@@ -713,7 +716,12 @@ func writeTagAndLength(bytes *Bytes, t TagAndLength) (size int) {
 		panic("Can't have a negative length")
 
 	} else if t.Length >= 128 {
-		lengthBytes := writeInt64(bytes, int64(t.Length))
+		// A length is unsigned: no leading zero byte, unlike an INTEGER
+		lengthBytes := 0
+		for length := t.Length; length > 0; length >>= 8 {
+			bytes.writeBytes([]byte{byte(length)})
+			lengthBytes++
+		}
 		bytes.writeBytes([]byte{byte(0x80 | byte(lengthBytes))})
 		size += lengthBytes + 1
 
