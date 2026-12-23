@@ -224,7 +224,8 @@ func parseInt64(bytes []byte) (ret int64, err error) {
 }
 
 // int64Bytes returns the minimal big-endian two's complement representation of i,
-// as required for DER encoded INTEGER values (X.690 8.3).
+// as required for BER encoded INTEGER values (X.690 8.3.2 and 8.3.3: the first
+// octet and bit 8 of the second shall not all be ones or all be zero).
 func int64Bytes(i int64) []byte {
 	var buf [8]byte
 	u := uint64(i)
@@ -249,8 +250,8 @@ func writeInt64(bytes *Bytes, i int64) (size int) {
 	return bytes.writeBytes(int64Bytes(i))
 }
 
-// writeUint64 writes the minimal big-endian unsigned representation of i
-// (e.g. used for the length octets of a tag/length pair, which must not be sign padded).
+// writeUint64 writes the minimal big-endian unsigned representation of i, as used
+// for the long form length octets of a tag/length pair (X.690 8.1.3.5).
 func writeUint64(bytes *Bytes, i uint64) (size int) {
 	for ; i != 0 || size == 0; i >>= 8 { // Write at least one byte even if the value is 0
 		bytes.writeBytes([]byte{byte(i)})

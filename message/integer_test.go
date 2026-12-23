@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// TestIntegerEncoding verifies the DER encoding of INTEGER values (X.690 8.3):
+// TestIntegerEncoding verifies the BER encoding of INTEGER values (X.690 8.3.2, 8.3.3):
 // minimal big-endian two's complement, with a leading 0x00 if the highest bit
 // of the first byte is set (e.g. 128 = 0x00 0x80, not 0x80 = -128).
 func TestIntegerEncoding(t *testing.T) {
